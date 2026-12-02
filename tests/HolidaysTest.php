@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kenat\Tests;
 
 use Kenat\BahireHasab;
+use Kenat\Conversions;
 use Kenat\Exceptions\InvalidInputTypeException;
 use Kenat\Exceptions\UnknownHolidayException;
 use Kenat\Holiday;
@@ -109,5 +110,45 @@ final class HolidaysTest extends TestCase
     public function testUnknownHolidayKeyReturnsNull(): void
     {
         $this->assertNull(Holidays::getHoliday('not_a_real_holiday', 2016));
+    }
+
+    public function testGennaIsOnTahsas29InMostYears(): void
+    {
+        $genna = Holidays::getHoliday('gena', 2015);
+        $this->assertSame(['year' => 2015, 'month' => 4, 'day' => 29], $genna->ethiopian->toArray());
+        $this->assertSame(['year' => 2023, 'month' => 1, 'day' => 7], Conversions::toGC(2015, 4, 29)->toArray());
+    }
+
+    public function testGennaIsOnTahsas28InTheYearAfterALeapYear(): void
+    {
+        // 2015 E.C. has Pagume 6, so 2016 starts on September 12 and
+        // Tahsas 29, 2016 is January 8, 2024. Genna was on January 7, 2024.
+        $genna = Holidays::getHoliday('gena', 2016);
+        $this->assertSame(['year' => 2016, 'month' => 4, 'day' => 28], $genna->ethiopian->toArray());
+        $this->assertSame(['year' => 2024, 'month' => 1, 'day' => 7], Conversions::toGC(2016, 4, 28)->toArray());
+    }
+
+    public function testGennaAlwaysFallsOnJanuary7(): void
+    {
+        for ($year = 1893; $year <= 2091; $year++) {
+            $e = Holidays::getHoliday('gena', $year)->ethiopian;
+            $this->assertSame(
+                ['year' => $year + 8, 'month' => 1, 'day' => 7],
+                Conversions::toGC($year, $e->month, $e->day)->toArray(),
+                "Genna $year"
+            );
+        }
+    }
+
+    public function testGetHolidaysInMonthListsGennaOnTahsas28In2016(): void
+    {
+        $genna = null;
+        foreach (Holidays::getHolidaysInMonth(2016, 4) as $h) {
+            if ($h->key === 'gena') {
+                $genna = $h;
+            }
+        }
+        $this->assertNotNull($genna);
+        $this->assertSame(28, $genna->ethiopian->day);
     }
 }

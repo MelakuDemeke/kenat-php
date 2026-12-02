@@ -39,6 +39,19 @@ final class Holidays
     /**
      * @return list<array{gregorian: GregorianDate, ethiopian: EthiopianDate}>
      */
+    /**
+     * Genna stays on Julian December 25 (Gregorian January 7). After a leap
+     * year (Pagume 6), the new year starts a day later, so Genna moves to
+     * Tahsas 28.
+     */
+    private static function fixedHolidayDay(string $holidayKey, int $ethYear, int $day): int
+    {
+        if ($holidayKey === 'gena' && Utils::isEthiopianLeapYear($ethYear - 1)) {
+            return $day - 1;
+        }
+        return $day;
+    }
+
     private static function findAllIslamicOccurrences(int $ethiopianYear, int $hijriMonth, int $hijriDay): array
     {
         $startGregorianYear = Conversions::toGC($ethiopianYear, 1, 1)->year;
@@ -170,7 +183,7 @@ final class Holidays
                 movable: false,
                 name: $name,
                 description: $description,
-                ethiopian: new EthiopianDate($ethYear, $rules['month'], $rules['day'])
+                ethiopian: new EthiopianDate($ethYear, $rules['month'], self::fixedHolidayDay($holidayKey, $ethYear, $rules['day']))
             );
         }
 

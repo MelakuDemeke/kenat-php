@@ -9,6 +9,8 @@ use DateTimeInterface;
 use InvalidArgumentException;
 use Kenat\Exceptions\InvalidDateFormatException;
 use Kenat\Exceptions\InvalidEthiopianDateException;
+use Kenat\Exceptions\KenatException;
+use Kenat\Exceptions\UnknownHolidayException;
 use Kenat\Exceptions\UnrecognizedInputException;
 use Kenat\Render\MonthCalendarGridPrinter;
 
@@ -581,25 +583,54 @@ final class Kenat implements \JsonSerializable
     /**
      * Returns distance from today to the specified holiday occurrence.
      *
-     * @param array{direction?: string, units?: string[], output?: string, lang?: string} $options
+     * Directions: 'past' (previous occurrence), 'auto' (whichever existing
+     * occurrence is closer; the default) or anything else for the next one.
+     * The optional 'today' option sets the reference date (defaults to now).
+     *
+     * @param array{direction?: string, units?: string[], output?: string, lang?: string, today?: self|EthiopianDate|array{year:int,month:int,day:int}|string|DateTimeInterface} $options
+     * @throws UnknownHolidayException If the holiday key is unknown.
+     * @throws KenatException If the holiday has no occurrence in that direction within 200 years.
      */
     public static function distanceToHoliday(string $holidayKey, array $options = []): DiffBreakdown|string
     {
-        $today = new self();
+        if (!isset(Constants::holidayInfo()[$holidayKey])) {
+            throw new UnknownHolidayException($holidayKey);
+        }
+
+        $today = isset($options['today']) ? self::coerceToKenat($options['today']) : new self();
         $next = self::getHolidayOccurrence($holidayKey, $today->getEthiopian(), 'next');
         $prev = self::getHolidayOccurrence($holidayKey, $today->getEthiopian(), 'prev');
         $direction = $options['direction'] ?? 'auto';
 
-        $target = $next;
         if ($direction === 'past') {
             $target = $prev;
-        }
-        if ($direction === 'auto') {
-            $dNext = abs(DayArithmetic::diffInDays($next->getEthiopian(), $today->getEthiopian()));
-            $dPrev = abs(DayArithmetic::diffInDays($prev->getEthiopian(), $today->getEthiopian()));
-            $target = $dNext <= $dPrev ? $next : $prev;
+        } elseif ($direction === 'auto') {
+            // Whichever existing occurrence is closer (next wins a tie).
+            $target = null;
+            foreach ([$next, $prev] as $candidate) {
+                if ($candidate === null) {
+                    continue;
+                }
+                if ($target === null
+                    || abs(DayArithmetic::diffInDays($candidate->getEthiopian(), $today->getEthiopian()))
+                        < abs(DayArithmetic::diffInDays($target->getEthiopian(), $today->getEthiopian()))) {
+                    $target = $candidate;
+                }
+            }
+        } else {
+            $target = $next;
         }
 
+        if ($target === null) {
+            $when = match ($direction) {
+                'past' => 'past ',
+                'auto' => '',
+                default => 'upcoming ',
+            };
+            throw new KenatException("No {$when}occurrence of holiday '{$holidayKey}' within 200 years of today.");
+        }
+
+        unset($options['today']);
         return $today->distanceTo($target, $options);
     }
 
@@ -641,29 +672,41 @@ final class Kenat implements \JsonSerializable
         return new self($input);
     }
 
-    private static function getHolidayOccurrence(string $holidayKey, EthiopianDate $refEth, string $which): self
+    /**
+     * Nearest occurrence of a holiday on or after ($which = 'next') or on or before
+     * ($which = 'prev') the reference date, or null if there is none.
+     *
+     * Looks at the reference year and the years either side first, then further
+     * out (up to 200 years), so holidays that only existed in some years (e.g.
+     * dergDownfall, 1984-2016) are still found.
+     */
+    private static function getHolidayOccurrence(string $holidayKey, EthiopianDate $refEth, string $which): ?self
     {
-        $thisYear = Holidays::getHoliday($holidayKey, $refEth->year);
-        $prevYear = Holidays::getHoliday($holidayKey, $refEth->year - 1);
-        $nextYear = Holidays::getHoliday($holidayKey, $refEth->year + 1);
+        $step = $which === 'next' ? 1 : -1;
+        $distance = static fn (EthiopianDate $e) => DayArithmetic::diffInDays($e, $refEth);
 
-        $candidates = array_map(
-            static fn (Holiday $h) => new self($h->ethiopian),
-            array_values(array_filter([$thisYear, $prevYear, $nextYear]))
-        );
-        $ref = new self($refEth);
+        for ($offset = 0; $offset <= 200; $offset++) {
+            $years = $offset === 0
+                ? [$refEth->year - 1, $refEth->year, $refEth->year + 1]
+                : [$refEth->year + $step * ($offset + 1)];
 
-        $sorted = $candidates;
-        usort($sorted, static fn (self $a, self $b) => DayArithmetic::diffInDays($a->getEthiopian(), $ref->getEthiopian()) <=> DayArithmetic::diffInDays($b->getEthiopian(), $ref->getEthiopian()));
-
-        if ($which === 'prev') {
-            $past = array_values(array_filter($candidates, static fn (self $c) => DayArithmetic::diffInDays($c->getEthiopian(), $ref->getEthiopian()) <= 0));
-            usort($past, static fn (self $a, self $b) => abs(DayArithmetic::diffInDays($a->getEthiopian(), $ref->getEthiopian())) <=> abs(DayArithmetic::diffInDays($b->getEthiopian(), $ref->getEthiopian())));
-            return $past[0] ?? $sorted[0];
+            $best = null;
+            foreach ($years as $year) {
+                $holiday = Holidays::getHoliday($holidayKey, $year);
+                if ($holiday === null) {
+                    continue;
+                }
+                $d = $distance($holiday->ethiopian);
+                $matches = $which === 'prev' ? $d <= 0 : $d >= 0;
+                if ($matches && ($best === null || abs($d) < abs($distance($best)))) {
+                    $best = $holiday->ethiopian;
+                }
+            }
+            if ($best !== null) {
+                return new self($best);
+            }
         }
 
-        $future = array_values(array_filter($candidates, static fn (self $c) => DayArithmetic::diffInDays($c->getEthiopian(), $ref->getEthiopian()) >= 0));
-        usort($future, static fn (self $a, self $b) => abs(DayArithmetic::diffInDays($a->getEthiopian(), $ref->getEthiopian())) <=> abs(DayArithmetic::diffInDays($b->getEthiopian(), $ref->getEthiopian())));
-        return $future[0] ?? $sorted[0];
+        return null;
     }
 }

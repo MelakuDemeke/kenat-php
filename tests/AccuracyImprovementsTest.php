@@ -246,4 +246,38 @@ final class AccuracyImprovementsTest extends TestCase
         $info = Fasting::getFastingInfo(FastingKeys::TSOME_NEBIYAT, 2017, ['lang' => 'english']);
         $this->assertStringContainsString('eve of Genna', $info['description']);
     }
+
+    // --- Distance to holidays that only existed in some years -------------------
+
+    public function testDistanceToAHolidayOutsideItsYears(): void
+    {
+        // Today is Tahsas 8, 2019 (17 December 2026): the last Downfall of the
+        // Derg holiday was Ginbot 20, 2016 (28 May 2024), 933 days earlier.
+        $today = new EthiopianDate(2019, 4, 8);
+        $this->assertSame(['year' => 2026, 'month' => 12, 'day' => 17], Conversions::toGC(2019, 4, 8)->toArray());
+
+        $past = Kenat::distanceToHoliday('dergDownfall', ['direction' => 'past', 'units' => ['days'], 'today' => $today]);
+        $this->assertSame(933, $past->totalDays);
+        $auto = Kenat::distanceToHoliday('dergDownfall', ['units' => ['days'], 'today' => $today]);
+        $this->assertSame(933, $auto->totalDays);
+
+        try {
+            Kenat::distanceToHoliday('dergDownfall', ['direction' => 'future', 'today' => $today]);
+            $this->fail('Expected KenatException');
+        } catch (\Kenat\Exceptions\KenatException $e) {
+            $this->assertNotInstanceOf(\Kenat\Exceptions\UnknownHolidayException::class, $e);
+            $this->assertStringContainsString("No upcoming occurrence of holiday 'dergDownfall'", $e->getMessage());
+        }
+
+        $this->expectException(\Kenat\Exceptions\UnknownHolidayException::class);
+        Kenat::distanceToHoliday('notAHoliday', ['today' => $today]);
+    }
+
+    public function testDistanceToHolidayTodayOptionKeepsNormalHolidaysWorking(): void
+    {
+        // Genna 2019 is Tahsas 29 (7 January 2027), 21 days after Tahsas 8.
+        $today = new EthiopianDate(2019, 4, 8);
+        $this->assertSame(21, Kenat::distanceToHoliday('gena', ['units' => ['days'], 'today' => $today])->totalDays);
+        $this->assertSame(21, Kenat::distanceToHoliday('gena', ['direction' => 'future', 'units' => ['days'], 'today' => $today])->totalDays);
+    }
 }

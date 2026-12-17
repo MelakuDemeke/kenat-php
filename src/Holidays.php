@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Kenat;
 
-use DateTimeImmutable;
-use DateTimeZone;
 use Kenat\Exceptions\InvalidInputTypeException;
 
 /**
@@ -65,14 +63,15 @@ final class Holidays
     /**
      * Finds every occurrence of an Islamic holiday in an Ethiopian year.
      *
-     * Dates come from the tabular Islamic calendar. When Ethiopia's observed date
+     * Dates come from the Umm al-Qura calendar (see Hijri). When Ethiopia's observed date
      * for that occurrence is known (Constants::confirmedIslamicHolidays()), it
      * replaces the calculated one; otherwise the occurrence is unconfirmed and
      * its holiday is tagged HolidayTags::ESTIMATED.
      *
+     * @internal Used by Observances; not part of the public API.
      * @return list<array{gregorian: GregorianDate, ethiopian: EthiopianDate, confirmed: bool}>
      */
-    private static function findAllIslamicOccurrences(int $ethiopianYear, string $holidayKey): array
+    public static function findAllIslamicOccurrences(int $ethiopianYear, string $holidayKey): array
     {
         $cacheKey = "{$holidayKey}/{$ethiopianYear}";
         if (isset(self::$islamicOccurrenceCache[$cacheKey])) {
@@ -95,7 +94,7 @@ final class Holidays
 
         $occurrences = [];
         for ($jdn = $startJdn; $jdn <= $endJdn; $jdn++) {
-            $hijri = Conversions::jdnToHijri($jdn);
+            $hijri = Hijri::fromJdn($jdn);
             if ($hijri['month'] !== $hijriMonth || $hijri['day'] !== $hijriDay) {
                 continue;
             }
@@ -148,57 +147,38 @@ final class Holidays
     }
 
     /**
-     * Finds the start and end dates of a specific Hijri month that falls within an Ethiopian year.
+     * Finds the start and end dates of a specific Hijri month (Umm al-Qura) that
+     * overlaps an Ethiopian year. Used to compute the Ramadan fasting range.
      *
-     * @return list<DateRange>
+     * @param int $adjustment Hijri day adjustment, -2..2 (see Hijri).
+     * @return list<DateRange> In date order.
      */
-    public static function findHijriMonthRanges(int $ethiopianYear, int $hijriMonth): array
+    public static function findHijriMonthRanges(int $ethiopianYear, int $hijriMonth, int $adjustment = 0): array
     {
-        $startGregorianYear = Conversions::toGC($ethiopianYear, 1, 1)->year;
-        $endGregorianYear = Conversions::toGC($ethiopianYear, 13, 5)->year;
+        Hijri::validateAdjustment($adjustment);
+        $startNewYear = Utils::getGregorianDateOfEthiopianNewYear($ethiopianYear);
+        $nextNewYear = Utils::getGregorianDateOfEthiopianNewYear($ethiopianYear + 1);
+        $startJdn = Utils::gregorianToJdn($startNewYear['gregorianYear'], $startNewYear['month'], $startNewYear['day']);
+        $endJdn = Utils::gregorianToJdn($nextNewYear['gregorianYear'], $nextNewYear['month'], $nextNewYear['day']) - 1;
+        $firstYear = Hijri::fromJdn($startJdn + $adjustment)['year'];
+
         $ranges = [];
-
-        $findRangeInGregorianYear = static function (int $gYear) use (&$ranges, $hijriMonth, $ethiopianYear): void {
-            $hijriYearAtStart = Conversions::getHijriYear(new DateTimeImmutable("{$gYear}-01-01", new DateTimeZone('UTC')));
-            $hijriYearsToCheck = [$hijriYearAtStart - 1, $hijriYearAtStart, $hijriYearAtStart + 1];
-
-            foreach ($hijriYearsToCheck as $hYear) {
-                $startDateGregorian = Conversions::hijriToGregorian($hYear, $hijriMonth, 1, $gYear);
-                if ($startDateGregorian === null) {
-                    continue;
-                }
-
-                $nextMonth = $hijriMonth === 12 ? 1 : $hijriMonth + 1;
-                $nextYear = $hijriMonth === 12 ? $hYear + 1 : $hYear;
-
-                $endDateCandidate = Conversions::hijriToGregorian($nextYear, $nextMonth, 1, $gYear)
-                    ?? Conversions::hijriToGregorian($nextYear, $nextMonth, 1, $gYear + 1);
-                if ($endDateCandidate === null) {
-                    continue;
-                }
-                $endDateGregorian = $endDateCandidate->modify('-1 day');
-
-                $startEC = Conversions::fromDateToEC($startDateGregorian);
-                $endEC = Conversions::fromDateToEC($endDateGregorian);
-
-                if ($startEC->year === $ethiopianYear || $endEC->year === $ethiopianYear) {
-                    $ranges[] = new DateRange($startEC, $endEC);
-                }
+        foreach ([$firstYear - 1, $firstYear, $firstYear + 1] as $hYear) {
+            $start = Hijri::toJdn($hYear, $hijriMonth, 1) - $adjustment;
+            $end = $start + Hijri::hijriMonthLength($hYear, $hijriMonth) - 1;
+            if ($end < $startJdn || $start > $endJdn) {
+                continue;
             }
-        };
-
-        $findRangeInGregorianYear($startGregorianYear);
-        if ($startGregorianYear !== $endGregorianYear) {
-            $findRangeInGregorianYear($endGregorianYear);
+            $ranges[] = new DateRange(self::jdnToEthiopian($start), self::jdnToEthiopian($end));
         }
 
-        $unique = [];
-        foreach ($ranges as $range) {
-            $key = "{$range->start->year}/{$range->start->month}/{$range->start->day}";
-            $unique[$key] = $range;
-        }
+        return $ranges;
+    }
 
-        return array_values($unique);
+    private static function jdnToEthiopian(int $jdn): EthiopianDate
+    {
+        $g = Utils::jdnToGregorian($jdn);
+        return Conversions::toEC($g->year, $g->month, $g->day);
     }
 
     private static function getAllMoulidDates(int $year): array

@@ -35,7 +35,8 @@ final class FastingTest extends TestCase
     {
         $period = Fasting::getFastingPeriod(FastingKeys::FILSETA, 2016);
         $this->assertSame(['year' => 2016, 'month' => 12, 'day' => 1], $period->start->toArray());
-        $this->assertSame(['year' => 2016, 'month' => 12, 'day' => 14], $period->end->toArray());
+        // Nehase 1-15; the Feast of the Assumption is Nehase 16.
+        $this->assertSame(['year' => 2016, 'month' => 12, 'day' => 15], $period->end->toArray());
     }
 
     public function testGetFastingInfoReturnsNameAndDescription(): void
@@ -55,9 +56,9 @@ final class FastingTest extends TestCase
 
     public function testGetFastingDaysForFilsetaWithinNehase(): void
     {
-        // Nehase is Ethiopian month 12; Filseta runs day 1-14.
+        // Nehase is Ethiopian month 12; Filseta runs day 1-15.
         $days = Fasting::getFastingDays(FastingKeys::FILSETA, 2016, 12);
-        $this->assertSame(range(1, 14), $days);
+        $this->assertSame(range(1, 15), $days);
     }
 
     public function testGetFastingDaysOutsideRangeIsEmpty(): void

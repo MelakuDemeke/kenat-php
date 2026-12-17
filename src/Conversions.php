@@ -9,24 +9,17 @@ use DateTimeInterface;
 use DateTimeZone;
 use Kenat\Exceptions\InvalidEthiopianDateException;
 use Kenat\Exceptions\InvalidGregorianDateException;
+use Kenat\Exceptions\KenatException;
 
 /**
- * The Ethiopian<->Gregorian conversion core, plus Hijri/Islamic-calendar
- * conversion for the Muslim holidays (Eid al-Fitr, Eid al-Adha, Moulid, Ramadan).
+ * The Ethiopian<->Gregorian conversion core, plus compatibility Hijri helpers.
  *
- * Ported from kenat/src/conversions.ts. The TS original derives Hijri dates from
- * the JS runtime's ICU islamic calendar (`Intl.DateTimeFormat('en-TN-u-ca-islamic')`).
- * PHP has no equivalent built-in binding without requiring ext-intl, so this port
- * uses a self-contained tabular Islamic calendar (Julian-Day-Number based) instead,
- * the same approach already used by the kenat_py port. This can disagree with ICU's
- * lunar-observation-informed calendar by a day at some month boundaries (e.g. Ramadan
- * start/end) - a known, accepted limitation, not a bug to chase down here.
+ * Ported from kenat/src/conversions.ts. Hijri dates (and so the Muslim holidays
+ * and Ramadan) now come from the Umm al-Qura calendar in Hijri, the same table
+ * every Kenat port uses; see that class for the full Hijri API.
  */
 final class Conversions
 {
-    /** @var array<string, ?DateTimeImmutable> */
-    private static array $hijriToGregorianCache = [];
-
     private function __construct()
     {
     }
@@ -117,51 +110,35 @@ final class Conversions
     // --- Hijri (Islamic calendar) conversions ---
 
     /**
-     * Gets the Hijri year for a Gregorian date, using the tabular Islamic calendar.
+     * Gets the Hijri (Umm al-Qura) year of a Gregorian date.
      */
     public static function getHijriYear(DateTimeInterface $date): int
     {
-        $jdn = Utils::gregorianToJdn((int) $date->format('Y'), (int) $date->format('n'), (int) $date->format('j'));
-        return self::jdnToHijri($jdn)['year'];
+        return Hijri::fromDateToHijri($date)['year'];
     }
 
     /**
-     * Converts a Hijri date to the corresponding Gregorian date within a given
-     * Gregorian year, by scanning day-by-day (mirrors the brute-force search
-     * methodology of the original JS implementation).
+     * Gregorian date of a Hijri (Umm al-Qura) date, or null if it is invalid or does
+     * not fall in $gregorianYear. Kept for compatibility; see Hijri::hijriToGregorian().
      */
     public static function hijriToGregorian(int $hYear, int $hMonth, int $hDay, int $gregorianYear): ?DateTimeImmutable
     {
-        $cacheKey = "{$hYear}-{$hMonth}-{$hDay}-{$gregorianYear}";
-        if (array_key_exists($cacheKey, self::$hijriToGregorianCache)) {
-            return self::$hijriToGregorianCache[$cacheKey];
+        try {
+            $g = Hijri::hijriToGregorian($hYear, $hMonth, $hDay);
+        } catch (KenatException) {
+            return null;
         }
-
-        $baseJdn = Utils::gregorianToJdn($gregorianYear - 1, 1, 1);
-
-        for ($offset = 0; $offset <= 730; $offset++) {
-            $jdn = $baseJdn + $offset;
-            $hijri = self::jdnToHijri($jdn);
-
-            if ($hijri['year'] === $hYear && $hijri['month'] === $hMonth && $hijri['day'] === $hDay) {
-                $gregorian = Utils::jdnToGregorian($jdn);
-                if ($gregorian->year === $gregorianYear) {
-                    $result = new DateTimeImmutable(
-                        sprintf('%04d-%02d-%02d', $gregorian->year, $gregorian->month, $gregorian->day),
-                        new DateTimeZone('UTC')
-                    );
-                    self::$hijriToGregorianCache[$cacheKey] = $result;
-                    return $result;
-                }
-            }
+        if ($g->year !== $gregorianYear) {
+            return null;
         }
-
-        self::$hijriToGregorianCache[$cacheKey] = null;
-        return null;
+        return new DateTimeImmutable(sprintf('%04d-%02d-%02d', $g->year, $g->month, $g->day), new DateTimeZone('UTC'));
     }
 
     /**
-     * Converts a Julian Day Number to a Hijri (tabular Islamic calendar) date.
+     * Converts a Julian Day Number to a Hijri date in the tabular Islamic calendar.
+     *
+     * Kept for backward compatibility only: Kenat uses the Umm al-Qura calendar
+     * (Hijri::fromJdn()) for Hijri dates and Islamic holidays.
      *
      * Same epoch/formula as kenat_py's `_jd_to_hijri` (a standard tabular Islamic
      * calendar algorithm), adapted to integer JDN input instead of a

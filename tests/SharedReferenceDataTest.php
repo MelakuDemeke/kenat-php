@@ -10,8 +10,10 @@ use Kenat\EthiopianDate;
 use Kenat\Fasting;
 use Kenat\FastingKeys;
 use Kenat\GeezConverter;
+use Kenat\Hijri;
 use Kenat\Holiday;
 use Kenat\Holidays;
+use Kenat\Observances;
 use Kenat\Time;
 use PHPUnit\Framework\TestCase;
 
@@ -133,8 +135,46 @@ final class SharedReferenceDataTest extends TestCase
             $hawaryat = Fasting::getFastingPeriod(FastingKeys::TSOME_HAWARYAT, $y);
             $this->assertSame($fasts['tsomeHawaryatEnd'], self::eth($hawaryat->end), "{$year} tsomeHawaryat");
 
-            $gahad = Fasting::getFastingPeriod(FastingKeys::GAHAD, $y);
-            $this->assertSame($fasts['gahad'] ?: null, $gahad === null ? null : self::eth($gahad->start), "{$year} gahad");
+            foreach ([FastingKeys::TSOME_HIRKAL => 'tsomeHirkal', FastingKeys::TSOME_ARBA => 'tsomeArba', FastingKeys::HIMAMAT => 'himamat'] as $key => $name) {
+                $p = Fasting::getFastingPeriod($key, $y);
+                $this->assertSame($fasts[$name], [self::gcIso(self::eth($p->start)), self::gcIso(self::eth($p->end))], "{$year} {$name}");
+            }
+            foreach ([FastingKeys::FILSETA => 'filseta', FastingKeys::TSOME_TSIGE => 'tsomeTsige'] as $key => $name) {
+                $p = Fasting::getFastingPeriod($key, $y);
+                $this->assertSame($fasts[$name], [self::eth($p->start), self::eth($p->end)], "{$year} {$name}");
+            }
+
+            $this->assertSame($fasts['gahad'], self::eth(Fasting::getFastingPeriod(FastingKeys::GAHAD, $y)->start), "{$year} gahad");
+            $this->assertSame($fasts['gahadGenna'], self::eth(Fasting::getFastingPeriod(FastingKeys::GAHAD_GENNA, $y)->start), "{$year} gahadGenna");
+        }
+    }
+
+    public function testHijriDates(): void
+    {
+        foreach (self::data()['hijri'] as $case) {
+            [$y, $m, $d] = self::parseIso($case['gregorian']);
+            $h = Hijri::gregorianToHijri($y, $m, $d);
+            $this->assertSame($case['hijri'], [$h['year'], $h['month'], $h['day']], $case['gregorian']);
+            $g = Hijri::hijriToGregorian(...$case['hijri']);
+            $this->assertSame($case['gregorian'], sprintf('%04d-%02d-%02d', $g->year, $g->month, $g->day), $case['gregorian']);
+        }
+    }
+
+    public function testRamadanStartObservance(): void
+    {
+        foreach (self::data()['ramadanStarts'] as $hijriYear => $iso) {
+            if ((int) $hijriYear < 1424 || (int) $hijriYear > 1495) {
+                continue;
+            }
+            [$y, $m, $d] = self::parseIso($iso);
+            $year = Conversions::toEC($y, $m, $d)->year;
+            $starts = [];
+            foreach (Observances::getIslamicObservances($year, null, ['lang' => 'english']) as $o) {
+                if ($o->key === 'ramadanStart') {
+                    $starts[] = sprintf('%04d-%02d-%02d', $o->gregorian->year, $o->gregorian->month, $o->gregorian->day);
+                }
+            }
+            $this->assertContains($iso, $starts, (string) $hijriYear);
         }
     }
 

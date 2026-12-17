@@ -49,9 +49,11 @@ final class Fasting
                 return new DateRange($start, DayArithmetic::addDays($start, 2));
 
             case FastingKeys::TSOME_NEBIYAT:
+                // Ends on the eve of Genna, which falls on Tahsas 28 (not 29) in the
+                // year after a leap year, so the fast then ends on Tahsas 27.
                 return new DateRange(
                     new EthiopianDate($ethiopianYear, 3, 15),
-                    new EthiopianDate($ethiopianYear, 4, 28)
+                    new EthiopianDate($ethiopianYear, 4, Utils::isEthiopianLeapYear($ethiopianYear - 1) ? 27 : 28)
                 );
 
             case FastingKeys::FILSETA:

@@ -28,8 +28,11 @@ final class Fasting
         switch ($fastKey) {
             case FastingKeys::ABIY_TSOME:
                 $start = $movableFeasts['abiyTsome']->ethiopian ?? null;
-                $end = $movableFeasts['siklet']->ethiopian ?? null;
-                return ($start && $end) ? new DateRange($start, $end) : null;
+                $fasika = $movableFeasts['fasika']->ethiopian ?? null;
+                // The 55-day Lent runs through the Saturday before Fasika.
+                return ($start && $fasika)
+                    ? new DateRange($start, DayArithmetic::addDays($fasika, -1))
+                    : null;
 
             case FastingKeys::TSOME_HAWARYAT:
                 $start = $movableFeasts['tsomeHawaryat']->ethiopian ?? null;

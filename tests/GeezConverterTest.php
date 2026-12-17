@@ -112,4 +112,19 @@ final class GeezConverterTest extends TestCase
             $this->assertSame($n, GeezConverter::toArabic(GeezConverter::toGeez($n)), "round trip failed for {$n}");
         }
     }
+
+    public function testMyriadMultipliesForLargeNumbers(): void
+    {
+        $this->assertSame(100000000, GeezConverter::toArabic('፼፼'));
+        $this->assertSame(123456789, GeezConverter::toArabic(GeezConverter::toGeez(123456789)));
+        $this->assertSame(1000000000000, GeezConverter::toArabic(GeezConverter::toGeez(1000000000000)));
+    }
+
+    public function testRoundTripWideRange(): void
+    {
+        $values = array_merge(range(1, 20000), [99999, 100000, 1000000, 99999999, 100000000, 100000001, 987654321]);
+        foreach ($values as $n) {
+            $this->assertSame($n, GeezConverter::toArabic(GeezConverter::toGeez($n)), "round trip failed for {$n}");
+        }
+    }
 }

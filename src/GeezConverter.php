@@ -108,32 +108,52 @@ final class GeezConverter
         $reverseMap[self::HUNDRED] = 100;
         $reverseMap[self::TEN_THOUSAND] = 10000;
 
-        $total = 0;
-        $currentNumber = 0;
-
-        $chars = mb_str_split($geezStr);
-        foreach ($chars as $char) {
+        foreach (mb_str_split($geezStr) as $char) {
             if (!array_key_exists($char, $reverseMap)) {
                 throw new GeezConverterException("Unknown Ge'ez numeral: {$char}");
             }
+        }
+
+        return self::parseSegment($geezStr, $reverseMap);
+    }
+
+    /**
+     * ፼ multiplies everything before it by 10000, so ፼፼ is 10^8. Split at the
+     * last ፼: the part after it is below 10000; the part before it (empty means 1)
+     * is parsed the same way and multiplied.
+     *
+     * @param array<string, int> $reverseMap
+     */
+    private static function parseSegment(string $segment, array $reverseMap): int
+    {
+        $split = mb_strrpos($segment, self::TEN_THOUSAND);
+        if ($split === false) {
+            return self::parseBelowTenThousand($segment, $reverseMap);
+        }
+        $head = mb_substr($segment, 0, $split);
+        $tail = mb_substr($segment, $split + 1);
+        return ($head === '' ? 1 : self::parseSegment($head, $reverseMap)) * 10000
+            + self::parseBelowTenThousand($tail, $reverseMap);
+    }
+
+    /**
+     * Parses a segment without ፼ (a value below 10000).
+     *
+     * @param array<string, int> $reverseMap
+     */
+    private static function parseBelowTenThousand(string $segment, array $reverseMap): int
+    {
+        $currentNumber = 0;
+        foreach (mb_str_split($segment) as $char) {
             $value = $reverseMap[$char];
-
-            if ($value === 100 || $value === 10000) {
-                // If currentNumber is 0, it implies a standalone ፻ or ፼, treat it as 1 * multiplier.
+            if ($value === 100) {
+                // A standalone ፻ means one hundred.
                 $currentNumber = ($currentNumber ?: 1) * $value;
-
-                // ፼ acts as a separator for large numbers. Add the completed segment to the total.
-                if ($value === 10000) {
-                    $total += $currentNumber;
-                    $currentNumber = 0;
-                }
             } else {
                 $currentNumber += $value;
             }
         }
-
-        $total += $currentNumber;
-        return $total;
+        return $currentNumber;
     }
 
     private static function convertBelow100(int $n): string

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Kenat\Tests;
 
+use Kenat\BahireHasab;
+use Kenat\Conversions;
+use Kenat\DayArithmetic;
 use Kenat\Fasting;
 use Kenat\FastingKeys;
 use PHPUnit\Framework\TestCase;
@@ -16,7 +19,7 @@ final class FastingTest extends TestCase
         $period = Fasting::getFastingPeriod(FastingKeys::ABIY_TSOME, 2016);
         $this->assertNotNull($period);
         $this->assertSame(['year' => 2016, 'month' => 7, 'day' => 2], $period->start->toArray());
-        $this->assertSame(['year' => 2016, 'month' => 8, 'day' => 25], $period->end->toArray());
+        $this->assertSame(['year' => 2016, 'month' => 8, 'day' => 26], $period->end->toArray());
     }
 
     public function testNinevehPeriodIsThreeDaysInclusive(): void
@@ -65,5 +68,31 @@ final class FastingTest extends TestCase
     public function testUnknownFastKeyReturnsNull(): void
     {
         $this->assertNull(Fasting::getFastingPeriod('NOT_A_FAST', 2016));
+    }
+
+    /**
+     * @return array<string, array{int}>
+     */
+    public static function lentYears(): array
+    {
+        $years = [];
+        foreach ([1893, 1950, 2000, 2016, 2017, 2018, 2050, 2091] as $y) {
+            $years["year {$y}"] = [$y];
+        }
+        return $years;
+    }
+
+    /**
+     * @dataProvider lentYears
+     */
+    public function testAbiyTsomeIs55DaysEndingTheDayBeforeFasika(int $year): void
+    {
+        $period = Fasting::getFastingPeriod(FastingKeys::ABIY_TSOME, $year);
+        $this->assertNotNull($period);
+        $fasika = BahireHasab::calculate($year)['movableFeasts']['fasika']->ethiopian;
+        $this->assertSame(55, DayArithmetic::diffInDays($period->end, $period->start) + 1);
+        $this->assertSame($fasika->toArray(), DayArithmetic::addDays($period->end, 1)->toArray());
+        $end = Conversions::toGCDate($period->end->year, $period->end->month, $period->end->day);
+        $this->assertSame('Saturday', $end->format('l'));
     }
 }

@@ -58,8 +58,12 @@ echo $nextWeek->formatShort(); // "2016/10/12"
 use Kenat\Conversions;
 
 $gregorian = Conversions::toGC(2016, 1, 1); // GregorianDate{ year: 2023, month: 9, day: 12 }
-$ethiopian = Conversions::toEC(2024, 6, 7); // EthiopianDate{ year: 2016, month: 10, day: 7 }
+$ethiopian = Conversions::toEC(2024, 6, 7); // EthiopianDate{ year: 2016, month: 9, day: 30 }
 ```
+
+`toEC` accepts any valid Gregorian date from the start of the Ethiopian era onward; it is no
+longer limited to 1900-2100 (e.g. `Conversions::toEC(1800, 1, 1)` is Tahsas 24, 1792). Invalid
+dates and dates before Ethiopian year 1 throw `InvalidGregorianDateException`.
 
 ## Holidays & Bahire Hasab
 
@@ -130,9 +134,35 @@ $time->toGregorian(); // ['hour' => 17, 'minute' => 30]
 use Kenat\Fasting;
 use Kenat\FastingKeys;
 
+// Start/end of the fast (Great Lent: 55 days, through the Saturday before Fasika)
 $period = Fasting::getFastingPeriod(FastingKeys::ABIY_TSOME, 2016);
-echo "{$period->start->month}/{$period->start->day} - {$period->end->month}/{$period->end->day}";
+echo "{$period->start->month}/{$period->start->day} - {$period->end->month}/{$period->end->day}"; // "7/2 - 8/26"
+
+// Days of a fast that fall in a given month (Nineveh 2017 is Yekatit 3-5)
+Fasting::getFastingDays(FastingKeys::NINEVEH, 2017, 6); // [3, 4, 5]
+
+// Weekly Wednesday/Friday fast. Not kept in the 50 days after Fasika, or on
+// Genna and Timket when they fall on a Wednesday or Friday.
+Fasting::getFastingDays(FastingKeys::TSOME_DIHENET, 2018, 5);
+
+// Gahad: when Timket falls on a Wednesday or Friday, its eve (Tir 10) is a fast.
+Fasting::getFastingPeriod(FastingKeys::GAHAD, 2021); // DateRange from Tir 10, 2021 to Tir 10, 2021
+Fasting::getFastingPeriod(FastingKeys::GAHAD, 2017); // null (Timket 2017 is not on a Wednesday or Friday)
 ```
+
+### Islamic Holidays
+
+Eid al-Fitr, Eid al-Adha and Moulid use the dates Ethiopia actually observed for
+2018-2025 (Gregorian). Other years are calculated with the tabular Islamic
+calendar and tagged `HolidayTags::ESTIMATED`, because the real date depends on
+moon sighting and can differ by a day. Ramadan ends the day before the observed
+Eid al-Fitr when that date is known.
+
+### Holidays That Changed Over Time
+
+Downfall of the Derg (Ginbot 20, May 28) was a public holiday from 1992 until
+Proclamation No. 1334/2024, so `Holidays::getHoliday('dergDownfall', $year)` returns it
+only for Ethiopian years 1984-2016.
 
 ## Design Notes
 
@@ -146,8 +176,9 @@ echo "{$period->start->month}/{$period->start->day} - {$period->end->month}/{$pe
 - **Islamic calendar dates** (Eid al-Fitr, Eid al-Adha, Moulid, Ramadan) are computed with a
   self-contained tabular Islamic calendar (Julian-Day-Number based), since PHP has no built-in
   equivalent to the JS original's ICU `islamic` calendar binding without requiring `ext-intl`.
-  This can disagree with observation-based Islamic calendars by a day at some month boundaries —
-  a known, accepted limitation, consistent with the project's other ports.
+  This can disagree with observation-based Islamic calendars by a day at some month boundaries,
+  so the dates Ethiopia observed in 2018-2025 override the calculation and other years are
+  tagged `HolidayTags::ESTIMATED` (see [Islamic Holidays](#islamic-holidays)).
 - **Orthodox saints data** (`resources/nigs.json`) is copied verbatim from the upstream `kenat`
   project and consumed by `MonthGrid` in `'christian'` mode.
 

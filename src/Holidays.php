@@ -16,11 +16,21 @@ use Kenat\Exceptions\InvalidInputTypeException;
  */
 final class Holidays
 {
+    /** Hijri [month, day] of each Islamic holiday. */
+    private const ISLAMIC_HIJRI_DATES = [
+        'moulid' => [3, 12],
+        'eidFitr' => [10, 1],
+        'eidAdha' => [12, 10],
+    ];
+
+    /** @var array<string, list<array{gregorian: GregorianDate, ethiopian: EthiopianDate, confirmed: bool}>> */
+    private static array $islamicOccurrenceCache = [];
+
     private function __construct()
     {
     }
 
-    /** @return array<string, array{month: int, day: int, tags: string[]}> */
+    /** @return array<string, array{month: int, day: int, tags: string[], years?: array{int, int}}> */
     private static function fixedHolidays(): array
     {
         return [
@@ -33,12 +43,12 @@ final class Holidays
             'adwa' => ['month' => 6, 'day' => 23, 'tags' => [HolidayTags::PUBLIC, HolidayTags::STATE]],
             'labour' => ['month' => 8, 'day' => 23, 'tags' => [HolidayTags::PUBLIC, HolidayTags::STATE]],
             'patriots' => ['month' => 8, 'day' => 27, 'tags' => [HolidayTags::PUBLIC, HolidayTags::STATE]],
+            // Ginbot 20 (May 28). A public holiday from 1992 until Proclamation No. 1334/2024,
+            // so only Ethiopian years 1984-2016 have it.
+            'dergDownfall' => ['month' => 9, 'day' => 20, 'tags' => [HolidayTags::PUBLIC, HolidayTags::STATE], 'years' => [1984, 2016]],
         ];
     }
 
-    /**
-     * @return list<array{gregorian: GregorianDate, ethiopian: EthiopianDate}>
-     */
     /**
      * Genna stays on Julian December 25 (Gregorian January 7). After a leap
      * year (Pagume 6), the new year starts a day later, so Genna moves to
@@ -52,42 +62,89 @@ final class Holidays
         return $day;
     }
 
-    private static function findAllIslamicOccurrences(int $ethiopianYear, int $hijriMonth, int $hijriDay): array
+    /**
+     * Finds every occurrence of an Islamic holiday in an Ethiopian year.
+     *
+     * Dates come from the tabular Islamic calendar. When Ethiopia's observed date
+     * for that occurrence is known (Constants::confirmedIslamicHolidays()), it
+     * replaces the calculated one; otherwise the occurrence is unconfirmed and
+     * its holiday is tagged HolidayTags::ESTIMATED.
+     *
+     * @return list<array{gregorian: GregorianDate, ethiopian: EthiopianDate, confirmed: bool}>
+     */
+    private static function findAllIslamicOccurrences(int $ethiopianYear, string $holidayKey): array
     {
-        $startGregorianYear = Conversions::toGC($ethiopianYear, 1, 1)->year;
-        $endGregorianYear = Conversions::toGC($ethiopianYear, 13, 5)->year;
+        $cacheKey = "{$holidayKey}/{$ethiopianYear}";
+        if (isset(self::$islamicOccurrenceCache[$cacheKey])) {
+            return self::$islamicOccurrenceCache[$cacheKey];
+        }
+
+        [$hijriMonth, $hijriDay] = self::ISLAMIC_HIJRI_DATES[$holidayKey];
+
+        $confirmedJdns = array_map(
+            static fn (array $d) => Utils::gregorianToJdn($d[0], $d[1], $d[2]),
+            Constants::confirmedIslamicHolidays()[$holidayKey] ?? []
+        );
+
+        // Search a few days past the year's edges: a confirmed date can move an
+        // occurrence across the Ethiopian new year.
+        $startNewYear = Utils::getGregorianDateOfEthiopianNewYear($ethiopianYear);
+        $nextNewYear = Utils::getGregorianDateOfEthiopianNewYear($ethiopianYear + 1);
+        $startJdn = Utils::gregorianToJdn($startNewYear['gregorianYear'], $startNewYear['month'], $startNewYear['day']) - 5;
+        $endJdn = Utils::gregorianToJdn($nextNewYear['gregorianYear'], $nextNewYear['month'], $nextNewYear['day']) + 4;
+
         $occurrences = [];
+        for ($jdn = $startJdn; $jdn <= $endJdn; $jdn++) {
+            $hijri = Conversions::jdnToHijri($jdn);
+            if ($hijri['month'] !== $hijriMonth || $hijri['day'] !== $hijriDay) {
+                continue;
+            }
 
-        $checkGregorianYear = static function (int $gYear) use (&$occurrences, $hijriMonth, $hijriDay, $ethiopianYear): void {
-            $hijriYearAtStart = Conversions::getHijriYear(new DateTimeImmutable("{$gYear}-01-01", new DateTimeZone('UTC')));
-
-            foreach ([$hijriYearAtStart, $hijriYearAtStart + 1] as $hYear) {
-                $gregorianDate = Conversions::hijriToGregorian($hYear, $hijriMonth, $hijriDay, $gYear);
-                if ($gregorianDate !== null && (int) $gregorianDate->format('Y') === $gYear) {
-                    $ecDate = Conversions::fromDateToEC($gregorianDate);
-                    if ($ecDate->year === $ethiopianYear) {
-                        $occurrences[] = [
-                            'gregorian' => new GregorianDate((int) $gregorianDate->format('Y'), (int) $gregorianDate->format('n'), (int) $gregorianDate->format('j')),
-                            'ethiopian' => $ecDate,
-                        ];
-                    }
+            $observedJdn = null;
+            foreach ($confirmedJdns as $confirmedJdn) {
+                if (abs($confirmedJdn - $jdn) <= 3) {
+                    $observedJdn = $confirmedJdn;
+                    break;
                 }
             }
-        };
 
-        $checkGregorianYear($startGregorianYear);
-        if ($startGregorianYear !== $endGregorianYear) {
-            $checkGregorianYear($endGregorianYear);
+            $gregorian = Utils::jdnToGregorian($observedJdn ?? $jdn);
+            $ethiopian = Conversions::toEC($gregorian->year, $gregorian->month, $gregorian->day);
+            if ($ethiopian->year === $ethiopianYear) {
+                $occurrences[] = [
+                    'gregorian' => $gregorian,
+                    'ethiopian' => $ethiopian,
+                    'confirmed' => $observedJdn !== null,
+                ];
+            }
         }
 
-        // De-duplicate by Ethiopian date, mirroring the JS Map-keyed-by-JSON approach.
-        $unique = [];
-        foreach ($occurrences as $item) {
-            $key = "{$item['ethiopian']->year}/{$item['ethiopian']->month}/{$item['ethiopian']->day}";
-            $unique[$key] = $item;
+        return self::$islamicOccurrenceCache[$cacheKey] = $occurrences;
+    }
+
+    /**
+     * Builds the Holiday for one Islamic holiday occurrence; unconfirmed dates get
+     * the HolidayTags::ESTIMATED tag.
+     *
+     * @param array{gregorian: GregorianDate, ethiopian: EthiopianDate, confirmed: bool} $data
+     */
+    private static function islamicHoliday(string $holidayKey, array $data, string $lang): Holiday
+    {
+        $info = Constants::holidayInfo()[$holidayKey];
+        $tags = Constants::movableHolidays()[$holidayKey]['tags'];
+        if (!$data['confirmed']) {
+            $tags[] = HolidayTags::ESTIMATED;
         }
 
-        return array_values($unique);
+        return new Holiday(
+            key: $holidayKey,
+            tags: $tags,
+            movable: true,
+            name: $info['name'][$lang] ?? $info['name']['english'],
+            description: $info['description'][$lang] ?? $info['description']['english'],
+            ethiopian: $data['ethiopian'],
+            gregorian: $data['gregorian']
+        );
     }
 
     /**
@@ -146,17 +203,17 @@ final class Holidays
 
     private static function getAllMoulidDates(int $year): array
     {
-        return self::findAllIslamicOccurrences($year, 3, 12);
+        return self::findAllIslamicOccurrences($year, 'moulid');
     }
 
     private static function getAllEidFitrDates(int $year): array
     {
-        return self::findAllIslamicOccurrences($year, 10, 1);
+        return self::findAllIslamicOccurrences($year, 'eidFitr');
     }
 
     private static function getAllEidAdhaDates(int $year): array
     {
-        return self::findAllIslamicOccurrences($year, 12, 10);
+        return self::findAllIslamicOccurrences($year, 'eidAdha');
     }
 
     /**
@@ -177,6 +234,9 @@ final class Holidays
         $fixedHolidays = self::fixedHolidays();
         if (isset($fixedHolidays[$holidayKey])) {
             $rules = $fixedHolidays[$holidayKey];
+            if (isset($rules['years']) && ($ethYear < $rules['years'][0] || $ethYear > $rules['years'][1])) {
+                return null;
+            }
             return new Holiday(
                 key: $holidayKey,
                 tags: $rules['tags'],
@@ -209,15 +269,7 @@ final class Holidays
         };
 
         if ($muslimDateData !== null) {
-            return new Holiday(
-                key: $holidayKey,
-                tags: Constants::movableHolidays()[$holidayKey]['tags'],
-                movable: true,
-                name: $name,
-                description: $description,
-                ethiopian: $muslimDateData['ethiopian'],
-                gregorian: $muslimDateData['gregorian']
-            );
+            return self::islamicHoliday($holidayKey, $muslimDateData, $lang);
         }
 
         return null;
@@ -245,9 +297,6 @@ final class Holidays
             }
         }
 
-        $movableHolidays = Constants::movableHolidays();
-        $holidayInfo = Constants::holidayInfo();
-
         $muslimHolidays = [];
         foreach (self::getAllMoulidDates($ethYear) as $d) {
             $muslimHolidays[] = ['key' => 'moulid', ...$d];
@@ -268,16 +317,7 @@ final class Holidays
             if ($data['ethiopian']->month !== $ethMonth) {
                 continue;
             }
-            $info = $holidayInfo[$data['key']];
-            $holidayObj = new Holiday(
-                key: $data['key'],
-                tags: $movableHolidays[$data['key']]['tags'],
-                movable: true,
-                name: $info['name'][$lang] ?? $info['name']['english'],
-                description: $info['description'][$lang] ?? $info['description']['english'],
-                ethiopian: $data['ethiopian'],
-                gregorian: $data['gregorian']
-            );
+            $holidayObj = self::islamicHoliday($data['key'], $data, $lang);
             $dedupeKey = "{$holidayObj->ethiopian->year}-{$holidayObj->ethiopian->month}-{$holidayObj->ethiopian->day}";
             if (!in_array($dedupeKey, $existingKeys, true)) {
                 $allHolidaysForMonth[] = $holidayObj;
@@ -311,21 +351,9 @@ final class Holidays
             }
         }
 
-        $holidayInfo = Constants::holidayInfo();
-        $movableHolidays = Constants::movableHolidays();
-
-        $addMuslimHolidays = static function (string $key, array $dateArray) use (&$allHolidaysForYear, $holidayInfo, $movableHolidays, $lang): void {
+        $addMuslimHolidays = static function (string $key, array $dateArray) use (&$allHolidaysForYear, $lang): void {
             foreach ($dateArray as $data) {
-                $info = $holidayInfo[$key];
-                $allHolidaysForYear[] = new Holiday(
-                    key: $key,
-                    tags: $movableHolidays[$key]['tags'],
-                    movable: true,
-                    name: $info['name'][$lang] ?? $info['name']['english'],
-                    description: $info['description'][$lang] ?? $info['description']['english'],
-                    ethiopian: $data['ethiopian'],
-                    gregorian: $data['gregorian']
-                );
+                $allHolidaysForYear[] = self::islamicHoliday($key, $data, $lang);
             }
         };
 

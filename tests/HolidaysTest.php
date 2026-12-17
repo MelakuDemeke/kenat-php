@@ -86,25 +86,25 @@ final class HolidaysTest extends TestCase
         }
     }
 
-    /**
-     * Islamic holiday dates are approximate (tabular calendar, not ICU's
-     * lunar-observation-informed one - see Conversions class docblock), so
-     * we only assert that a plausible date within the Ethiopian year is found,
-     * not an exact day.
-     */
-    public function testMoulidIsFoundWithinTheYear(): void
+    public function testMoulid2016IsTheObservedDate(): void
     {
+        // Observed in Ethiopia on 27 September 2023 (confirmed date, not the
+        // tabular calculation, which gives a day earlier).
         $holiday = Holidays::getHoliday('moulid', 2016);
         $this->assertNotNull($holiday);
-        $this->assertSame(2016, $holiday->ethiopian->year);
+        $this->assertSame(['year' => 2016, 'month' => 1, 'day' => 16], $holiday->ethiopian->toArray());
+        $this->assertSame(['year' => 2023, 'month' => 9, 'day' => 27], $holiday->gregorian->toArray());
         $this->assertTrue($holiday->movable);
+        $this->assertNotContains(\Kenat\HolidayTags::ESTIMATED, $holiday->tags);
     }
 
-    public function testEidFitrIsFoundWithinTheYear(): void
+    public function testEidFitr2016IsTheObservedDate(): void
     {
+        // Observed in Ethiopia on 10 April 2024.
         $holiday = Holidays::getHoliday('eidFitr', 2016);
         $this->assertNotNull($holiday);
-        $this->assertSame(2016, $holiday->ethiopian->year);
+        $this->assertSame(['year' => 2016, 'month' => 8, 'day' => 2], $holiday->ethiopian->toArray());
+        $this->assertNotContains(\Kenat\HolidayTags::ESTIMATED, $holiday->tags);
     }
 
     public function testUnknownHolidayKeyReturnsNull(): void

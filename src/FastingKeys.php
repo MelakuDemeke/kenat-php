@@ -16,6 +16,8 @@ final class FastingKeys
     public const FILSETA = 'FILSETA';
     public const RAMADAN = 'RAMADAN';
     public const TSOME_DIHENET = 'TSOME_DIHENET';
+    /** Eve of Timket (Tir 10), kept when Timket falls on a Wednesday or Friday. */
+    public const GAHAD = 'GAHAD';
 
     private function __construct()
     {

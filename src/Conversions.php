@@ -56,11 +56,15 @@ final class Conversions
     /**
      * Converts a Gregorian date to the Ethiopian calendar (EC) date.
      *
-     * @throws InvalidGregorianDateException If the input date is invalid or out of the 1900-2100 range.
+     * Any valid (proleptic) Gregorian date from the start of the Ethiopian era
+     * onward is accepted: years are counted in 4-year cycles from a fixed anchor,
+     * so there is no 1900-2100 limit.
+     *
+     * @throws InvalidGregorianDateException If the input date is invalid or falls before Ethiopian year 1.
      */
     public static function toEC(int $gYear, int $gMonth, int $gDay): EthiopianDate
     {
-        if (!checkdate($gMonth, $gDay, $gYear) || $gYear < 1900 || $gYear > 2100) {
+        if (!checkdate($gMonth, $gDay, $gYear)) {
             throw new InvalidGregorianDateException($gYear, $gMonth, $gDay);
         }
 
@@ -68,8 +72,7 @@ final class Conversions
         $baseJdn = Utils::gregorianToJdn(1971, 9, 12);
 
         $diffDays = $inputJdn - $baseJdn;
-        // Dates before the 1971-09-12 base (e.g. the 1900-1971 tail of the
-        // supported range) make $diffDays negative, so this must floor toward
+        // Dates before the 1971-09-12 base make $diffDays negative, so this must floor toward
         // negative infinity like JS's Math.floor(), not truncate toward zero.
         $fourYearCycles = Utils::floorDiv($diffDays, 1461);
         $remainingDays = $diffDays - $fourYearCycles * 1461;
@@ -85,6 +88,11 @@ final class Conversions
         $ethYear = 1964 + $fourYearCycles * 4 + $remainingYears;
         $month = $remainingMonths + 1;
         $day = $remainingDayOfMonth + 1;
+
+        if ($ethYear < 1) {
+            // Before Meskerem 1 of year 1 (August 27, 8 A.D.), the start of the Ethiopian era.
+            throw new InvalidGregorianDateException($gYear, $gMonth, $gDay);
+        }
 
         return new EthiopianDate($ethYear, $month, $day);
     }
@@ -161,7 +169,7 @@ final class Conversions
      *
      * @return array{year: int, month: int, day: int}
      */
-    private static function jdnToHijri(int $jdn): array
+    public static function jdnToHijri(int $jdn): array
     {
         // kenat_py takes `floor(jd) + 0.5 - 1948439.5`; for an integer JDN input
         // that reduces to a plain integer offset.

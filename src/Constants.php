@@ -130,6 +130,13 @@ final class Constants
                     'english' => 'A global celebration of workers and labor rights.',
                 ],
             ],
+            'dergDownfall' => [
+                'name' => ['amharic' => 'ደርግ የወደቀበት ቀን', 'english' => 'Downfall of the Derg'],
+                'description' => [
+                    'amharic' => 'የደርግ መንግሥት ግንቦት 20 ቀን 1983 ዓ.ም. መውደቁን ያስታውሳል።',
+                    'english' => 'Marks the fall of the Derg regime on May 28, 1991. A public holiday until Proclamation No. 1334/2024.',
+                ],
+            ],
             'patriots' => [
                 'name' => ['amharic' => 'የአርበኞች ቀን', 'english' => "Patriots' Victory Day"],
                 'description' => [
@@ -351,16 +358,16 @@ final class Constants
             FastingKeys::TSOME_NEBIYAT => [
                 'name' => ['amharic' => 'የገና-ፆም (ጾመ ነቢያት)', 'english' => 'Fast of the Prophets (Tsome Nebiyat)'],
                 'description' => [
-                    'amharic' => 'ከህዳር 15 እስከ ታሕሳስ 28 ድረስ የሚጠብቅ የቋሚ ጾም ነው።',
-                    'english' => 'A fixed fast observed from Hidar 15 to Tahsas 28.',
+                    'amharic' => 'ከህዳር 15 እስከ ገና ዋዜማ (ታሕሳስ 28) ድረስ የሚጠበቅ የቋሚ ጾም ነው።',
+                    'english' => 'A fixed fast observed from Hidar 15 to the eve of Genna (Tahsas 28, or Tahsas 27 in the year after a leap year).',
                 ],
                 'tags' => [HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN],
             ],
             FastingKeys::FILSETA => [
                 'name' => ['amharic' => 'ፍልሰታ', 'english' => 'Filseta'],
                 'description' => [
-                    'amharic' => 'ፆመ ፍልሰታ /ከነሐሴ 1 እስከ ነሐሴ 14 ቀን/ የእመቤታችን ዕረፍት፣ ትንሣኤና ዕርገቷ የሚታሰብበት ወቅት ነው፡፡',
-                    'english' => 'A fixed 14-day fast (Nehase 1–14) commemorating the Dormition, Resurrection, and Assumption of the Virgin Mary; a season of prayer and intercession.',
+                    'amharic' => 'ፆመ ፍልሰታ /ከነሐሴ 1 እስከ ነሐሴ 15 ቀን/ የእመቤታችን ዕረፍት፣ ትንሣኤና ዕርገቷ የሚታሰብበት ወቅት ነው፡፡',
+                    'english' => 'A fixed 15-day fast (Nehase 1-15) before the Feast of the Assumption on Nehase 16, commemorating the Dormition, Resurrection, and Assumption of the Virgin Mary; a season of prayer and intercession.',
                 ],
                 'tags' => [HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN],
             ],
@@ -379,6 +386,198 @@ final class Constants
                     'english' => 'A fast observed on Wednesdays and Fridays outside of the 50 days after Easter.',
                 ],
                 'tags' => [HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN],
+            ],
+            FastingKeys::GAHAD => [
+                'name' => ['amharic' => 'ገሀድ (የጥምቀት ዋዜማ)', 'english' => 'Gahad (Eve of Timket)'],
+                'description' => [
+                    'amharic' => 'የጥምቀት ዋዜማ (ጥር 10) በየዓመቱ የሚጾም ጾም ነው።',
+                    'english' => 'The eve of Timket (Tir 10), kept as a fast day every year.',
+                ],
+                'tags' => [HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN],
+            ],
+            FastingKeys::GAHAD_GENNA => [
+                'name' => ['amharic' => 'ገሀድ (የገና ዋዜማ)', 'english' => 'Gahad (Eve of Genna)'],
+                'description' => [
+                    'amharic' => 'የገና ዋዜማ (ታሕሳስ 28፤ ከዘመነ ሉቃስ በኋላ ባለው ዓመት ታሕሳስ 27) የሚጾም ሲሆን የጾመ ነቢያት የመጨረሻ ቀን ነው።',
+                    'english' => 'The eve of Genna (Tahsas 28, or Tahsas 27 in the year after a leap year), kept as a fast day every year; it is also the last day of Tsome Nebiyat.',
+                ],
+                'tags' => [HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN],
+            ],
+            FastingKeys::TSOME_HIRKAL => [
+                'name' => ['amharic' => 'ጾመ ሕርቃል', 'english' => 'Tsome Hirkal (first 8 days of Great Lent)'],
+                'description' => [
+                    'amharic' => 'የዐቢይ ጾም የመጀመሪያዎቹ 8 ቀናት ናቸው።',
+                    'english' => 'The first eight days of Great Lent, kept in memory of Emperor Heraclius.',
+                ],
+                'tags' => [HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN],
+            ],
+            FastingKeys::TSOME_ARBA => [
+                'name' => ['amharic' => 'ጾመ አርባ', 'english' => 'Tsome Arba (the 40 days of Great Lent)'],
+                'description' => [
+                    'amharic' => 'ከጾመ ሕርቃል ቀጥሎ ያሉት የዐቢይ ጾም 40 ቀናት ናቸው።',
+                    'english' => 'The forty days of Great Lent after Tsome Hirkal, remembering Christ\'s forty-day fast.',
+                ],
+                'tags' => [HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN],
+            ],
+            FastingKeys::HIMAMAT => [
+                'name' => ['amharic' => 'ሕማማት', 'english' => 'Himamat (Holy Week)'],
+                'description' => [
+                    'amharic' => 'ከሆሳዕና እስከ ቅዳሜ ሥዑር ያሉት የዐቢይ ጾም የመጨረሻዎቹ 7 ቀናት ናቸው።',
+                    'english' => 'The last seven days of Great Lent, from Hosanna to the Saturday before Fasika.',
+                ],
+                'tags' => [HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN],
+            ],
+            FastingKeys::TSOME_TSIGE => [
+                'name' => ['amharic' => 'ጾመ ጽጌ', 'english' => 'Tsome Tsige (Fast of Flowers)'],
+                'description' => [
+                    'amharic' => 'ከመስከረም 26 እስከ ኅዳር 6 በፈቃድ የሚጾም የጽጌ ጾም ነው።',
+                    'english' => 'An optional fast from Meskerem 26 to Hidar 6, kept mostly by monastics and the devout, remembering the Holy Family\'s flight to Egypt.',
+                ],
+                'tags' => [HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN, HolidayTags::OPTIONAL],
+            ],
+        ];
+    }
+
+    /**
+     * Islamic holiday dates Ethiopia actually observed, as Gregorian [year, month, day].
+     *
+     * They replace the tabular calculation, which can be a day off because the real
+     * date depends on moon sighting. Source: python-holidays' confirmed Ethiopian
+     * dates (2018-2025), cross-checked with published Ethiopian holiday lists.
+     *
+     * @return array<string, list<array{int, int, int}>>
+     */
+    public static function confirmedIslamicHolidays(): array
+    {
+        return [
+            'eidFitr' => [
+                [2018, 6, 15], [2019, 6, 4], [2020, 5, 24], [2021, 5, 13],
+                [2022, 5, 2], [2023, 4, 21], [2024, 4, 10], [2025, 3, 30],
+            ],
+            'eidAdha' => [
+                [2018, 8, 22], [2019, 8, 11], [2020, 7, 31], [2021, 7, 20],
+                [2022, 7, 9], [2023, 6, 28], [2024, 6, 16], [2025, 6, 6],
+            ],
+            'moulid' => [
+                [2018, 11, 21], [2019, 11, 10], [2020, 10, 29], [2021, 10, 18],
+                [2022, 10, 8], [2023, 9, 27], [2024, 9, 15], [2025, 9, 5],
+            ],
+        ];
+    }
+
+    /**
+     * Names and descriptions of the Islamic observances shown in Muslim mode
+     * (see Observances::getIslamicObservances()).
+     *
+     * @return array<string, array{name: array{amharic: string, english: string}, description: array{amharic: string, english: string}}>
+     */
+    public static function islamicObservanceInfo(): array
+    {
+        return [
+            'islamicNewYear' => [
+                'name' => ['amharic' => 'የሂጅራ አዲስ ዓመት', 'english' => 'Islamic New Year'],
+                'description' => [
+                    'amharic' => 'የሂጅራ ዓመት መጀመሪያ (ሙሐረም 1)።',
+                    'english' => 'The first day of the Hijri year (1 Muharram).',
+                ],
+            ],
+            'tasua' => [
+                'name' => ['amharic' => 'ታሱዓ', 'english' => 'Tasu\'a'],
+                'description' => [
+                    'amharic' => 'ሙሐረም 9፤ ከዓሹራ ጋር የሚጾም የሱና ጾም።',
+                    'english' => 'The 9th of Muharram, a Sunnah fast kept together with Ashura.',
+                ],
+            ],
+            'ashura' => [
+                'name' => ['amharic' => 'ዓሹራ', 'english' => 'Ashura'],
+                'description' => [
+                    'amharic' => 'ሙሐረም 10፤ የሱና ጾም ቀን።',
+                    'english' => 'The 10th of Muharram, a recommended (Sunnah) fast day.',
+                ],
+            ],
+            'israMiraj' => [
+                'name' => ['amharic' => 'ኢስራእ ወል ሚዕራጅ', 'english' => 'Isra and Mi\'raj'],
+                'description' => [
+                    'amharic' => 'ረጀብ 27፤ የነቢዩ ሙሐመድ የሌሊት ጉዞ እና ዕርገት የሚታሰብበት ሌሊት።',
+                    'english' => 'The night of 27 Rajab, remembering the Prophet\'s night journey and ascension. Observed from the evening before.',
+                ],
+            ],
+            'midShaban' => [
+                'name' => ['amharic' => 'የሻዕባን አጋማሽ ሌሊት', 'english' => 'Mid-Sha\'ban'],
+                'description' => [
+                    'amharic' => 'የሻዕባን 15 ሌሊት (ለይለቱል በራኣ)።',
+                    'english' => 'The night of 15 Sha\'ban (Laylat al-Bara\'ah). Observed from the evening before.',
+                ],
+            ],
+            'ramadanStart' => [
+                'name' => ['amharic' => 'የረመዳን ጾም መጀመሪያ', 'english' => 'Ramadan begins'],
+                'description' => [
+                    'amharic' => 'የረመዳን ወር የመጀመሪያ የጾም ቀን።',
+                    'english' => 'The first day of fasting in the month of Ramadan.',
+                ],
+            ],
+            'laylatAlQadr' => [
+                'name' => ['amharic' => 'ለይለቱል ቀድር', 'english' => 'Laylat al-Qadr'],
+                'description' => [
+                    'amharic' => 'የረመዳን 27 ሌሊት (የቀድር ሌሊት)።',
+                    'english' => 'The Night of Power, commonly observed on the night of 27 Ramadan (from the evening before).',
+                ],
+            ],
+            'ramadanEnd' => [
+                'name' => ['amharic' => 'የረመዳን ጾም መጨረሻ', 'english' => 'Ramadan ends'],
+                'description' => [
+                    'amharic' => 'የረመዳን የመጨረሻ የጾም ቀን፤ በማግስቱ ዒድ አል ፈጥር ነው።',
+                    'english' => 'The last day of fasting in Ramadan; Eid al-Fitr is the next day.',
+                ],
+            ],
+            'shawwalSixStart' => [
+                'name' => ['amharic' => 'የሸዋል ስድስት ቀናት ጾም መጀመሪያ', 'english' => 'Six days of Shawwal begin'],
+                'description' => [
+                    'amharic' => 'ከዒድ አል ፈጥር በኋላ የሚጾሙ ስድስት የሱና ቀናት (በወሩ ውስጥ በማንኛውም ቀን መጾም ይቻላል)።',
+                    'english' => 'Six Sunnah fast days after Eid al-Fitr; shown from the day after Eid, though they may be kept on any days of Shawwal.',
+                ],
+            ],
+            'shawwalSixEnd' => [
+                'name' => ['amharic' => 'የሸዋል ስድስት ቀናት ጾም መጨረሻ', 'english' => 'Six days of Shawwal end'],
+                'description' => [
+                    'amharic' => 'የሸዋል ስድስት የሱና ጾም ቀናት መጨረሻ።',
+                    'english' => 'The last of the six Sunnah fast days after Eid al-Fitr, when kept straight after Eid.',
+                ],
+            ],
+            'dhulHijjahStart' => [
+                'name' => ['amharic' => 'የዙልሒጃ አሥሩ ቀናት መጀመሪያ', 'english' => 'First ten days of Dhul Hijjah begin'],
+                'description' => [
+                    'amharic' => 'የዙልሒጃ የመጀመሪያዎቹ አሥር ቀናት መጀመሪያ፤ ከ1 እስከ 9 መጾም ይወደዳል።',
+                    'english' => 'The start of the first ten days of Dhul Hijjah; fasting days 1-9 is recommended.',
+                ],
+            ],
+            'dhulHijjahEnd' => [
+                'name' => ['amharic' => 'የዙልሒጃ አሥሩ ቀናት መጨረሻ', 'english' => 'First ten days of Dhul Hijjah end'],
+                'description' => [
+                    'amharic' => 'የዙልሒጃ አሥሩ ቀናት መጨረሻ (ዒድ አል አድሐ)።',
+                    'english' => 'The tenth day of Dhul Hijjah, Eid al-Adha.',
+                ],
+            ],
+            'arafah' => [
+                'name' => ['amharic' => 'የዓረፋ ቀን', 'english' => 'Day of Arafah'],
+                'description' => [
+                    'amharic' => 'ዙልሒጃ 9፤ ከዒድ አል አድሐ በፊት ያለው ቀን፤ የሱና ጾም ቀን።',
+                    'english' => 'The 9th of Dhul Hijjah, the day before Eid al-Adha; a recommended fast for those not on Hajj.',
+                ],
+            ],
+            'ayyamAlBid' => [
+                'name' => ['amharic' => 'አያሙል ቢድ', 'english' => 'Ayyam al-Bid (White Days)'],
+                'description' => [
+                    'amharic' => 'የእያንዳንዱ የሂጅራ ወር 13ኛ፣ 14ኛ እና 15ኛ ቀናት የሱና ጾም።',
+                    'english' => 'The 13th, 14th and 15th of each Hijri month, recommended (Sunnah) fast days.',
+                ],
+            ],
+            'mondayThursdayFast' => [
+                'name' => ['amharic' => 'የሰኞ እና የሐሙስ ጾም', 'english' => 'Monday and Thursday fast'],
+                'description' => [
+                    'amharic' => 'ሰኞ እና ሐሙስ የሚጾም የሱና ጾም።',
+                    'english' => 'A recommended (Sunnah) fast on Mondays and Thursdays.',
+                ],
             ],
         ];
     }

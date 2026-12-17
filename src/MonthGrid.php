@@ -24,11 +24,19 @@ final class MonthGrid
     public string|array|null $holidayFilter;
     public ?string $mode;
     public bool $showAllSaints;
+    /** Hijri date next to each day. On by default in 'muslim' mode. */
+    public bool $showHijri;
+    /**
+     * Shifts the Hijri calendar by -2..2 days to match local moon sighting (see
+     * Hijri). Also moves calculated (unconfirmed, "estimated") Islamic holidays.
+     */
+    public int $hijriAdjustment;
 
     /**
      * @param array{
      *     year?: int, month?: int, weekStart?: int, useGeez?: bool, weekdayLang?: string,
-     *     holidayFilter?: string|string[]|null, mode?: ?string, showAllSaints?: bool
+     *     holidayFilter?: string|string[]|null, mode?: ?string, showAllSaints?: bool,
+     *     showHijri?: bool, hijriAdjustment?: int
      * } $config
      * @throws InvalidGridConfigException
      */
@@ -45,6 +53,8 @@ final class MonthGrid
         $this->holidayFilter = $config['holidayFilter'] ?? null;
         $this->mode = $config['mode'] ?? null;
         $this->showAllSaints = $config['showAllSaints'] ?? false;
+        $this->showHijri = $config['showHijri'] ?? ($this->mode === 'muslim');
+        $this->hijriAdjustment = $config['hijriAdjustment'] ?? 0;
     }
 
     /** @throws InvalidGridConfigException */
@@ -69,6 +79,13 @@ final class MonthGrid
                 );
             }
         }
+
+        $adjustment = $config['hijriAdjustment'] ?? 0;
+        if (!is_int($adjustment) || $adjustment < -2 || $adjustment > 2) {
+            throw new InvalidGridConfigException(
+                'Invalid hijriAdjustment: ' . var_export($adjustment, true) . '. Must be an integer from -2 to 2.'
+            );
+        }
     }
 
     /** @param array<string, mixed> $config */
@@ -81,7 +98,8 @@ final class MonthGrid
     /**
      * @return array{
      *     headers: string[], days: array<int, ?array>, year: int|string, month: int,
-     *     monthName: string, up: \Closure(): array, down: \Closure(): array
+     *     monthName: string, hijriMonths?: list<array{year: int, month: int, monthName: string}>,
+     *     up: \Closure(): array, down: \Closure(): array
      * }
      */
     public function generate(): array
@@ -89,20 +107,28 @@ final class MonthGrid
         $rawDays = $this->getRawDays();
         $holidays = $this->getFilteredHolidays();
         $saints = $this->getSaintsMap();
-        $paddedDays = $this->mergeDays($rawDays, $holidays, $saints);
+        $observances = $this->getObservancesMap();
+        $hijriMonths = [];
+        $paddedDays = $this->mergeDays($rawDays, $holidays, $saints, $observances, $hijriMonths);
         $headers = $this->getWeekdayHeaders();
         $monthName = $this->getLocalizedMonthName();
         $yearLabel = $this->getLocalizedYear();
 
-        return [
+        $result = [
             'headers' => $headers,
             'days' => $paddedDays,
             'year' => $yearLabel,
             'month' => $this->month,
             'monthName' => $monthName,
-            'up' => fn () => $this->up()->generate(),
-            'down' => fn () => $this->down()->generate(),
         ];
+        if ($this->showHijri) {
+            // The Hijri months this Ethiopian month spans, e.g. Jumada al-Akhirah and Rajab.
+            $result['hijriMonths'] = $hijriMonths;
+        }
+        $result['up'] = fn () => $this->up()->generate();
+        $result['down'] = fn () => $this->down()->generate();
+
+        return $result;
     }
 
     /** @return list<array{ethiopian: array, gregorian: array}> */
@@ -124,10 +150,58 @@ final class MonthGrid
             $filter = [HolidayTags::PUBLIC];
         }
 
-        return Holidays::getHolidaysInMonth($this->year, $this->month, [
+        $options = ['lang' => $this->weekdayLang, 'filter' => $filter];
+        if ($this->hijriAdjustment === 0) {
+            return Holidays::getHolidaysInMonth($this->year, $this->month, $options);
+        }
+
+        // With a Hijri adjustment, calculated Islamic holidays move by that many
+        // days, so they can cross into this month from the months either side.
+        $neighbours = [
+            $this->month > 1 ? [$this->year, $this->month - 1] : [$this->year - 1, 13],
+            [$this->year, $this->month],
+            $this->month < 13 ? [$this->year, $this->month + 1] : [$this->year + 1, 1],
+        ];
+        $result = [];
+        foreach ($neighbours as [$y, $m]) {
+            foreach (Holidays::getHolidaysInMonth($y, $m, $options) as $h) {
+                if (in_array(HolidayTags::ESTIMATED, $h->tags, true) && $h->gregorian !== null) {
+                    $g = Utils::jdnToGregorian(
+                        Utils::gregorianToJdn($h->gregorian->year, $h->gregorian->month, $h->gregorian->day) - $this->hijriAdjustment
+                    );
+                    $h = new Holiday(
+                        key: $h->key,
+                        tags: $h->tags,
+                        movable: $h->movable,
+                        name: $h->name,
+                        description: $h->description,
+                        ethiopian: Conversions::toEC($g->year, $g->month, $g->day),
+                        gregorian: $g
+                    );
+                }
+                if ($h->ethiopian->year === $this->year && $h->ethiopian->month === $this->month) {
+                    $result[] = $h;
+                }
+            }
+        }
+        return $result;
+    }
+
+    /** @return array<int, list<array<string, mixed>>> Ethiopian day => observances (Muslim mode only). */
+    private function getObservancesMap(): array
+    {
+        if ($this->mode !== 'muslim') {
+            return [];
+        }
+        $map = [];
+        $observances = Observances::getIslamicObservances($this->year, $this->month, [
             'lang' => $this->weekdayLang,
-            'filter' => $filter,
+            'hijriAdjustment' => $this->hijriAdjustment,
         ]);
+        foreach ($observances as $o) {
+            $map[$o->ethiopian->day][] = $o->toArray();
+        }
+        return $map;
     }
 
     /** @return array<int, list<array<string, mixed>>> */
@@ -164,9 +238,11 @@ final class MonthGrid
      * @param list<array{ethiopian: array, gregorian: array}> $rawDays
      * @param list<Holiday> $holidaysList
      * @param array<int, list<array<string, mixed>>> $saintsMap
+     * @param array<int, list<array<string, mixed>>> $observanceMap
+     * @param list<array{year: int, month: int, monthName: string}> $hijriMonths Filled with the Hijri months spanned.
      * @return array<int, ?array>
      */
-    private function mergeDays(array $rawDays, array $holidaysList, array $saintsMap): array
+    private function mergeDays(array $rawDays, array $holidaysList, array $saintsMap, array $observanceMap = [], array &$hijriMonths = []): array
     {
         $today = Kenat::now()->getEthiopian();
         $labels = Constants::daysOfWeek()[$this->weekdayLang] ?? Constants::daysOfWeek()['amharic'];
@@ -194,6 +270,10 @@ final class MonthGrid
                 $holidays = [...$holidays, ...($saintsMap[$eth['day']] ?? [])];
             }
 
+            if ($this->mode === 'muslim') {
+                $holidays = [...$holidays, ...($observanceMap[$eth['day']] ?? [])];
+            }
+
             if ($this->mode === 'muslim' && $weekday === 5) {
                 $holidays[] = [
                     'key' => 'jummah',
@@ -203,7 +283,7 @@ final class MonthGrid
                 ];
             }
 
-            $mapped[] = [
+            $entry = [
                 'ethiopian' => [
                     'year' => $this->useGeez ? GeezConverter::toGeez($eth['year']) : $eth['year'],
                     'month' => $this->useGeez ? $monthLabels[$eth['month'] - 1] : $eth['month'],
@@ -215,6 +295,16 @@ final class MonthGrid
                 'isToday' => $eth['year'] === $today->year && $eth['month'] === $today->month && $eth['day'] === $today->day,
                 'holidays' => $holidays,
             ];
+            if ($this->showHijri) {
+                $h = Hijri::gregorianToHijri($greg['year'], $greg['month'], $greg['day'], $this->hijriAdjustment);
+                $h['monthName'] = Hijri::hijriMonthName($h['month'], $this->weekdayLang);
+                $entry['hijri'] = $h;
+                $lastMonth = end($hijriMonths);
+                if ($lastMonth === false || $lastMonth['year'] !== $h['year'] || $lastMonth['month'] !== $h['month']) {
+                    $hijriMonths[] = ['year' => $h['year'], 'month' => $h['month'], 'monthName' => $h['monthName']];
+                }
+            }
+            $mapped[] = $entry;
         }
 
         $firstWeekday = count($mapped) > 0

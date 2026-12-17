@@ -71,16 +71,65 @@ final class ConversionsTest extends TestCase
         ];
     }
 
-    public function testOutOfRangeYearThrows(): void
+    public function testYearsOutside1900To2100AreSupported(): void
     {
-        $this->expectException(InvalidGregorianDateException::class);
-        Conversions::toEC(1800, 1, 1);
+        // Battle of Adwa: 1 March 1896 = Yekatit 23, 1888.
+        $this->assertSame(['year' => 1888, 'month' => 6, 'day' => 23], Conversions::toEC(1896, 3, 1)->toArray());
+        $this->assertSame(['year' => 1792, 'month' => 4, 'day' => 24], Conversions::toEC(1800, 1, 1)->toArray());
+        $this->assertSame(['year' => 1800, 'month' => 1, 'day' => 1], Conversions::toGC(1792, 4, 24)->toArray());
+        $this->assertSame(2192, Conversions::toEC(2200, 1, 1)->year);
     }
 
-    public function testFutureOutOfRangeYearThrows(): void
+    public function testInvalidGregorianDateThrows(): void
     {
         $this->expectException(InvalidGregorianDateException::class);
-        Conversions::toEC(2200, 1, 1);
+        Conversions::toEC(2024, 2, 30);
+    }
+
+    public function testDateBeforeTheEthiopianEraThrows(): void
+    {
+        $this->expectException(InvalidGregorianDateException::class);
+        Conversions::toEC(1, 1, 1);
+    }
+
+    public function testFirstDayOfTheEthiopianEra(): void
+    {
+        // Meskerem 1, year 1 is JDN 1724221 (August 27, 8 A.D., proleptic Gregorian).
+        $first = Utils::jdnToGregorian(1724221);
+        $this->assertSame(['year' => 1, 'month' => 1, 'day' => 1], Conversions::toEC($first->year, $first->month, $first->day)->toArray());
+        $dayBefore = Utils::jdnToGregorian(1724220);
+        $this->expectException(InvalidGregorianDateException::class);
+        Conversions::toEC($dayBefore->year, $dayBefore->month, $dayBefore->day);
+    }
+
+    /**
+     * @dataProvider farYearProvider
+     */
+    public function testToECMatchesTheJdnFormulaFarFromTheModernEra(int $startYear): void
+    {
+        $startJdn = Utils::gregorianToJdn($startYear, 1, 1);
+        for ($jdn = $startJdn; $jdn < $startJdn + 400; $jdn++) {
+            $g = Utils::jdnToGregorian($jdn);
+            $e = Conversions::toEC($g->year, $g->month, $g->day);
+            $this->assertSame($jdn, self::ethiopianToJdn($e->year, $e->month, $e->day), "{$g->year}-{$g->month}-{$g->day}");
+            $this->assertSame($g->toArray(), Conversions::toGC($e->year, $e->month, $e->day)->toArray());
+        }
+    }
+
+    public static function farYearProvider(): array
+    {
+        return ['year 1000' => [1000], 'year 1800' => [1800], 'year 2500' => [2500]];
+    }
+
+    /** JDN(eth y, m, d) = 1724220 + 365(y - 1) + floor(y / 4) + 30(m - 1) + d. */
+    private static function ethiopianToJdn(int $y, int $m, int $d): int
+    {
+        return 1724220 + 365 * ($y - 1) + intdiv($y, 4) + 30 * ($m - 1) + $d;
+    }
+
+    public function testGregorianJdnAnchor(): void
+    {
+        $this->assertSame(2451545, Utils::gregorianToJdn(2000, 1, 1));
     }
 
     public function testUpperBoundIsValid(): void

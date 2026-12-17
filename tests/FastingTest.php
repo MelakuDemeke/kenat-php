@@ -9,6 +9,7 @@ use Kenat\Conversions;
 use Kenat\DayArithmetic;
 use Kenat\Fasting;
 use Kenat\FastingKeys;
+use Kenat\Holidays;
 use PHPUnit\Framework\TestCase;
 
 final class FastingTest extends TestCase
@@ -34,7 +35,8 @@ final class FastingTest extends TestCase
     {
         $period = Fasting::getFastingPeriod(FastingKeys::FILSETA, 2016);
         $this->assertSame(['year' => 2016, 'month' => 12, 'day' => 1], $period->start->toArray());
-        $this->assertSame(['year' => 2016, 'month' => 12, 'day' => 14], $period->end->toArray());
+        // Nehase 1-15; the Feast of the Assumption is Nehase 16.
+        $this->assertSame(['year' => 2016, 'month' => 12, 'day' => 15], $period->end->toArray());
     }
 
     public function testGetFastingInfoReturnsNameAndDescription(): void
@@ -54,9 +56,9 @@ final class FastingTest extends TestCase
 
     public function testGetFastingDaysForFilsetaWithinNehase(): void
     {
-        // Nehase is Ethiopian month 12; Filseta runs day 1-14.
+        // Nehase is Ethiopian month 12; Filseta runs day 1-15.
         $days = Fasting::getFastingDays(FastingKeys::FILSETA, 2016, 12);
-        $this->assertSame(range(1, 14), $days);
+        $this->assertSame(range(1, 15), $days);
     }
 
     public function testGetFastingDaysOutsideRangeIsEmpty(): void
@@ -94,5 +96,35 @@ final class FastingTest extends TestCase
         $this->assertSame($fasika->toArray(), DayArithmetic::addDays($period->end, 1)->toArray());
         $end = Conversions::toGCDate($period->end->year, $period->end->month, $period->end->day);
         $this->assertSame('Saturday', $end->format('l'));
+    }
+
+    /**
+     * @return array<string, array{int}>
+     */
+    public static function nebiyatYears(): array
+    {
+        $years = [];
+        foreach ([1893, 1950, 2000, 2015, 2016, 2017, 2018, 2019, 2020, 2050, 2091] as $y) {
+            $years["year {$y}"] = [$y];
+        }
+        return $years;
+    }
+
+    /**
+     * @dataProvider nebiyatYears
+     */
+    public function testTsomeNebiyatEndsTheDayBeforeGenna(int $year): void
+    {
+        $period = Fasting::getFastingPeriod(FastingKeys::TSOME_NEBIYAT, $year);
+        $this->assertNotNull($period);
+        $genna = Holidays::getHoliday('gena', $year)->ethiopian;
+        $this->assertSame(['year' => $year, 'month' => 3, 'day' => 15], $period->start->toArray());
+        $this->assertSame($genna->toArray(), DayArithmetic::addDays($period->end, 1)->toArray());
+    }
+
+    public function testTsomeNebiyatEndsTahsas27AfterALeapYearAnd28Otherwise(): void
+    {
+        $this->assertSame(27, Fasting::getFastingPeriod(FastingKeys::TSOME_NEBIYAT, 2016)->end->day);
+        $this->assertSame(28, Fasting::getFastingPeriod(FastingKeys::TSOME_NEBIYAT, 2017)->end->day);
     }
 }

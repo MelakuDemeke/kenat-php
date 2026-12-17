@@ -49,25 +49,96 @@ final class Fasting
                 return new DateRange($start, DayArithmetic::addDays($start, 2));
 
             case FastingKeys::TSOME_NEBIYAT:
+                // Ends on the eve of Genna, which falls on Tahsas 28 (not 29) in the
+                // year after a leap year, so the fast then ends on Tahsas 27.
                 return new DateRange(
                     new EthiopianDate($ethiopianYear, 3, 15),
-                    new EthiopianDate($ethiopianYear, 4, 28)
+                    new EthiopianDate($ethiopianYear, 4, self::gennaDay($ethiopianYear) - 1)
                 );
 
             case FastingKeys::FILSETA:
-                // Nehase 1 to Nehase 14.
+                // Nehase 1 to Nehase 15; the Feast of the Assumption is Nehase 16.
                 return new DateRange(
                     new EthiopianDate($ethiopianYear, 12, 1),
-                    new EthiopianDate($ethiopianYear, 12, 14)
+                    new EthiopianDate($ethiopianYear, 12, 15)
+                );
+
+            case FastingKeys::TSOME_HIRKAL:
+            case FastingKeys::TSOME_ARBA:
+            case FastingKeys::HIMAMAT:
+                // Great Lent's 55 days: Tsome Hirkal (8), Tsome Arba (40), Himamat (7).
+                $fasika = $movableFeasts['fasika']->ethiopian ?? null;
+                if ($fasika === null) {
+                    return null;
+                }
+                [$first, $last] = match ($fastKey) {
+                    FastingKeys::TSOME_HIRKAL => [-55, -48],
+                    FastingKeys::TSOME_ARBA => [-47, -8],
+                    FastingKeys::HIMAMAT => [-7, -1],
+                };
+                return new DateRange(DayArithmetic::addDays($fasika, $first), DayArithmetic::addDays($fasika, $last));
+
+            case FastingKeys::TSOME_TSIGE:
+                // Optional fast, Meskerem 26 to Hidar 6.
+                return new DateRange(
+                    new EthiopianDate($ethiopianYear, 1, 26),
+                    new EthiopianDate($ethiopianYear, 3, 6)
                 );
 
             case FastingKeys::RAMADAN:
                 $ranges = Holidays::findHijriMonthRanges($ethiopianYear, 9);
-                return $ranges[0] ?? null;
+                return isset($ranges[0]) ? self::alignRamadanEndWithConfirmedEid($ranges[0]) : null;
+
+            case FastingKeys::GAHAD:
+                // The eve of Timket (Tir 11), kept as a fast day every year.
+                $eve = new EthiopianDate($ethiopianYear, 5, 10);
+                return new DateRange($eve, $eve);
+
+            case FastingKeys::GAHAD_GENNA:
+                // The eve of Genna, every year (also the last day of Tsome Nebiyat).
+                $eve = new EthiopianDate($ethiopianYear, 4, self::gennaDay($ethiopianYear) - 1);
+                return new DateRange($eve, $eve);
 
             default:
                 return null;
         }
+    }
+
+    /**
+     * Ramadan ends the day before Eid al-Fitr. If Ethiopia's observed Eid date is
+     * known (and within 3 days of the calculated one), end the fast the day before it.
+     */
+    private static function alignRamadanEndWithConfirmedEid(DateRange $period): DateRange
+    {
+        $endGc = Conversions::toGC($period->end->year, $period->end->month, $period->end->day);
+        $calculatedEidJdn = Utils::gregorianToJdn($endGc->year, $endGc->month, $endGc->day) + 1;
+
+        foreach (Constants::confirmedIslamicHolidays()['eidFitr'] ?? [] as [$y, $m, $d]) {
+            $eidJdn = Utils::gregorianToJdn($y, $m, $d);
+            if (abs($eidJdn - $calculatedEidJdn) <= 3) {
+                $last = Utils::jdnToGregorian($eidJdn - 1);
+                return new DateRange($period->start, Conversions::toEC($last->year, $last->month, $last->day));
+            }
+        }
+
+        return $period;
+    }
+
+    /** Genna is Tahsas 29, or Tahsas 28 in the year after a leap year. */
+    private static function gennaDay(int $year): int
+    {
+        return Utils::isEthiopianLeapYear($year - 1) ? 28 : 29;
+    }
+
+    /**
+     * Genna, Timket and Meskel are feasts: when they fall on a Wednesday or
+     * Friday, the weekly fast is not kept that day.
+     */
+    private static function isFeastThatCancelsWeeklyFast(EthiopianDate $etDate): bool
+    {
+        return ($etDate->month === 4 && $etDate->day === self::gennaDay($etDate->year))
+            || ($etDate->month === 5 && $etDate->day === 11)
+            || ($etDate->month === 1 && $etDate->day === 17);
     }
 
     /**
@@ -120,12 +191,18 @@ final class Fasting
      * - Fasting occurs every Wednesday and Friday.
      * - Exception: for the 50 days after Easter (Fasika) up to and including Pentecost
      *   (Paraclete), Wednesdays and Fridays are NOT considered fasting days.
+     * - Exception: Genna, Timket and Meskel are not fasting days when they fall on a
+     *   Wednesday or Friday.
      */
     private static function isTsomeDihnetFastDay(EthiopianDate $etDate): bool
     {
         $weekday = Utils::getWeekday($etDate); // 0=Sun ... 6=Sat
         $isWedOrFri = ($weekday === 3 || $weekday === 5);
         if (!$isWedOrFri) {
+            return false;
+        }
+
+        if (self::isFeastThatCancelsWeeklyFast($etDate)) {
             return false;
         }
 

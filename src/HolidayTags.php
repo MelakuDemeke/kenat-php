@@ -15,6 +15,8 @@ final class HolidayTags
     public const MUSLIM = 'muslim';
     public const STATE = 'state';
     public const CULTURAL = 'cultural';
+    /** Commemorated nationally but not a day off (Proclamation No. 1334/2024). */
+    public const MEMORIAL = 'memorial';
     public const OTHER = 'other';
 
     private function __construct()

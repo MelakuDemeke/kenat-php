@@ -151,4 +151,23 @@ final class HolidaysTest extends TestCase
         $this->assertNotNull($genna);
         $this->assertSame(28, $genna->ethiopian->day);
     }
+
+    /**
+     * Proclamation No. 1334/2024: 12 public holidays (days off); Martyrs' Day and Nations, Nationalities and Peoples' Day are memorial days only.
+     */
+    public function testPublicFilterMatchesThe12LegalDaysOff(): void
+    {
+        $keys = array_map(fn (Holiday $h) => $h->key, Holidays::getHolidaysForYear(2018, ['filter' => \Kenat\HolidayTags::PUBLIC]));
+        sort($keys);
+        $expected = ['enkutatash', 'meskel', 'gena', 'timket', 'adwa', 'labour', 'patriots', 'siklet', 'fasika', 'eidFitr', 'eidAdha', 'moulid'];
+        sort($expected);
+        $this->assertSame($expected, $keys);
+    }
+
+    public function testMemorialDaysAreNotPublic(): void
+    {
+        $keys = array_map(fn (Holiday $h) => $h->key, Holidays::getHolidaysForYear(2018, ['filter' => \Kenat\HolidayTags::MEMORIAL]));
+        sort($keys);
+        $this->assertSame(['beherbehereseb', 'martyrsDay'], $keys);
+    }
 }

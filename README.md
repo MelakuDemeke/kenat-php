@@ -16,7 +16,8 @@ idiomatic, typed, modern PHP (PHP 8.1+, PSR-4, immutable value objects, zero run
 - **Bidirectional conversion** between Ethiopian and Gregorian calendars.
 - **Calendar preference**: read or format any date as Ethiopian *or* Gregorian.
 - **Complete holiday system**: public, religious (Christian & Muslim), and cultural holidays,
-  filterable by tag.
+  filterable by tag. `HolidayTags::PUBLIC` returns the 12 days off set by Proclamation No. 1334/2024;
+  Martyrs' Day and Nations, Nationalities and Peoples' Day are tagged `HolidayTags::MEMORIAL` (not a day off).
 - **Bahire Hasab (ባሕረ ሃሳብ)**: the traditional algorithm for movable feasts and fasts.
 - **Localized formatting**: Amharic and English, including Geez numerals.
 - **Full date arithmetic**: add/subtract days, months, years across the 13-month calendar.

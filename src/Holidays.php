@@ -26,10 +26,10 @@ final class Holidays
         return [
             'enkutatash' => ['month' => 1, 'day' => 1, 'tags' => [HolidayTags::PUBLIC, HolidayTags::CULTURAL]],
             'meskel' => ['month' => 1, 'day' => 17, 'tags' => [HolidayTags::PUBLIC, HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN]],
-            'beherbehereseb' => ['month' => 3, 'day' => 29, 'tags' => [HolidayTags::PUBLIC, HolidayTags::STATE]],
+            'beherbehereseb' => ['month' => 3, 'day' => 29, 'tags' => [HolidayTags::STATE, HolidayTags::MEMORIAL]],
             'gena' => ['month' => 4, 'day' => 29, 'tags' => [HolidayTags::PUBLIC, HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN]],
             'timket' => ['month' => 5, 'day' => 11, 'tags' => [HolidayTags::PUBLIC, HolidayTags::RELIGIOUS, HolidayTags::CHRISTIAN]],
-            'martyrsDay' => ['month' => 6, 'day' => 12, 'tags' => [HolidayTags::PUBLIC, HolidayTags::STATE]],
+            'martyrsDay' => ['month' => 6, 'day' => 12, 'tags' => [HolidayTags::STATE, HolidayTags::MEMORIAL]],
             'adwa' => ['month' => 6, 'day' => 23, 'tags' => [HolidayTags::PUBLIC, HolidayTags::STATE]],
             'labour' => ['month' => 8, 'day' => 23, 'tags' => [HolidayTags::PUBLIC, HolidayTags::STATE]],
             'patriots' => ['month' => 8, 'day' => 27, 'tags' => [HolidayTags::PUBLIC, HolidayTags::STATE]],

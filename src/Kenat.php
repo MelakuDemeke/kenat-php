@@ -658,7 +658,7 @@ final class Kenat implements \JsonSerializable
 
         if ($which === 'prev') {
             $past = array_values(array_filter($candidates, static fn (self $c) => DayArithmetic::diffInDays($c->getEthiopian(), $ref->getEthiopian()) <= 0));
-            usort($past, static fn (self $a, self $b) => abs(DayArithmetic::diffInDays($b->getEthiopian(), $ref->getEthiopian())) <=> abs(DayArithmetic::diffInDays($a->getEthiopian(), $ref->getEthiopian())));
+            usort($past, static fn (self $a, self $b) => abs(DayArithmetic::diffInDays($a->getEthiopian(), $ref->getEthiopian())) <=> abs(DayArithmetic::diffInDays($b->getEthiopian(), $ref->getEthiopian())));
             return $past[0] ?? $sorted[0];
         }
 
